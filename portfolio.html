@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>شارتات</title>
+<style>body{font:17px/1.8 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;padding:20px;box-sizing:border-box;color-scheme:light dark}</style></head>
+<body><p id="msg">جاري الفتح...</p>
+<script>
+// يفك تشفير app.enc بالمفتاح الموجود في الرابط (بعد #k=). ما بعد # لا يُرسل إلى الخادم
+(async () => {
+  const say = (t) => { document.getElementById("msg").textContent = t; };
+  let k = (/^#k=([\w-]{43})$/.exec(location.hash) || [])[1];
+  try { if (k) localStorage.setItem("tasi.key", k); else k = localStorage.getItem("tasi.key"); } catch { /* التخزين مغلق */ }
+  if (!k) return say("افتح الرابط الكامل الذي أرسله لك كلاود.");
+  let buf;
+  try { const r = await fetch("app.enc", { cache: "no-cache" }); if (!r.ok) throw 0; buf = await r.arrayBuffer(); } catch { return say("تعذّر التحميل. تأكد من الإنترنت وحدّث الصفحة."); }
+  let app;
+  try {
+    const raw = Uint8Array.from(atob(k.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)), key = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    const zip = await crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12));
+    app = JSON.parse(await new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream("gzip"))).text());
+  } catch { try { localStorage.removeItem("tasi.key"); } catch { /* لا شيء */ } return say("الرابط غير صحيح أو ناقص. اطلب الرابط الكامل من كلاود."); }
+  const name = location.pathname.endsWith("/portfolio.html") ? "portfolio.html" : "index.html";
+  const html = app[name].replace(/<link rel="stylesheet" href="([\w.-]+)">/g, (_, f) => "<style>" + app[f] + "</style><script>window.TASI_WEB=true<\/script>")
+    .replace(/<script src="([\w./-]+)"><\/script>/g, (_, f) => "<script>" + app[f].replace(/<\/script/gi, "<\\/script") + "<\/script>");
+  document.open(); document.write(html); document.close();
+})();
+</script></body></html>
